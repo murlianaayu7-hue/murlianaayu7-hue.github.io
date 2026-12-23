@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="300" viewBox="0 0 400 300">
+  <rect width="400" height="300" fill="#dc2626"/>
+  <circle cx="200" cy="138" r="72" fill="#fef2f2" opacity=".18"/>
+  <text x="200" y="145" fill="#ffffff" font-family="Arial, sans-serif" font-size="28" font-weight="700" text-anchor="middle">CAMILAN MAIL</text>
+  <text x="200" y="180" fill="#fee2e2" font-family="Arial, sans-serif" font-size="18" text-anchor="middle">Basreng Daun Jeruk</text>
+</svg>

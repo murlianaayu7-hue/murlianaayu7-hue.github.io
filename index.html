@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Camilan Mail - Kasir POS</title>
+  <link rel="icon" href="./placeholder.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap');
+    * { box-sizing: border-box; }
+    body { font-family: 'Plus Jakarta Sans', sans-serif; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 99px; }
+    @media print {
+      body * { visibility: hidden !important; }
+      #receipt, #receipt * { visibility: visible !important; }
+      #receipt { position: fixed; left: 0; top: 0; width: 80mm; }
+      #receiptActions { display: none; }
+    }
+  </style>
+</head>
+<body class="h-screen overflow-hidden bg-slate-100 text-slate-800">
+  <header class="h-[72px] bg-red-600 text-white px-4 md:px-6 flex items-center justify-between shadow-lg">
+    <div class="flex items-center gap-3">
+      <div class="w-11 h-11 rounded-xl bg-white/20 flex items-center justify-center">
+        <i data-lucide="flame" class="w-6 h-6 text-amber-300"></i>
+      </div>
+      <div>
+        <h1 class="font-extrabold text-lg leading-tight">CAMILAN MAIL</h1>
+        <p class="text-xs text-red-100">Kasir POS · Basreng Daun Jeruk</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-1.5">
+      <button id="cashierTab" onclick="showView('cashier')" class="tab-btn px-3 md:px-4 py-2 rounded-lg text-sm font-bold bg-white text-red-600 flex items-center gap-2">
+        <i data-lucide="shopping-bag" class="w-4 h-4"></i><span class="hidden sm:inline">Kasir</span>
+      </button>
+      <button id="historyTab" onclick="showView('history')" class="tab-btn px-3 md:px-4 py-2 rounded-lg text-sm font-bold text-red-100 hover:bg-red-700 flex items-center gap-2">
+        <i data-lucide="history" class="w-4 h-4"></i><span class="hidden sm:inline">Riwayat</span>
+      </button>
+    </div>
+  </header>
+
+  <main id="cashierView" class="h-[calc(100vh-72px)] flex flex-col lg:flex-row">
+    <section class="flex-1 min-w-0 p-4 md:p-6 flex flex-col overflow-hidden">
+      <div class="flex flex-col sm:flex-row gap-3 mb-4 shrink-0">
+        <div class="relative flex-1">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"></i>
+          <input id="searchInput" oninput="renderProducts()" type="search" placeholder="Cari produk..." class="w-full pl-9 pr-4 py-2.5 rounded-xl border border-slate-200 bg-white text-sm outline-none focus:ring-2 focus:ring-red-500">
+        </div>
+        <div id="categoryFilters" class="flex gap-2 overflow-x-auto pb-1">
+          <button onclick="setCategory('Semua')" class="category-btn active whitespace-nowrap px-4 py-2 rounded-xl bg-red-600 text-white text-xs font-bold">Semua</button>
+          <button onclick="setCategory('Toples')" class="category-btn whitespace-nowrap px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">Toples</button>
+          <button onclick="setCategory('Pouch')" class="category-btn whitespace-nowrap px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">Pouch</button>
+          <button onclick="setCategory('Reseller / Bal')" class="category-btn whitespace-nowrap px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold">Reseller / Bal</button>
+        </div>
+      </div>
+      <div id="productGrid" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 flex-1 overflow-y-auto pb-4"></div>
+    </section>
+
+    <aside class="w-full lg:w-[400px] h-[44vh] lg:h-auto bg-white border-t lg:border-t-0 lg:border-l border-slate-200 flex flex-col shrink-0">
+      <div class="px-4 py-3 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+        <div class="font-bold flex items-center gap-2">
+          <i data-lucide="shopping-cart" class="w-5 h-5 text-red-600"></i>
+          Keranjang
+          <span id="cartCount" class="bg-red-600 text-white text-xs px-2 py-0.5 rounded-full">0</span>
+        </div>
+        <button onclick="clearCart()" class="text-xs font-bold text-red-600 hover:underline">Kosongkan</button>
+      </div>
+      <div id="cartList" class="flex-1 overflow-y-auto p-4 space-y-2"></div>
+      <div class="p-4 border-t border-slate-200 bg-slate-50 space-y-3">
+        <div class="flex items-end justify-between border-t border-slate-200 pt-3">
+          <span class="font-bold">Total</span>
+          <span id="cartTotal" class="text-xl font-extrabold text-red-600">Rp 0</span>
+        </div>
+        <button id="checkoutButton" onclick="openCheckout()" disabled class="w-full py-3 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center gap-2 disabled:bg-slate-300 disabled:cursor-not-allowed">
+          <i data-lucide="credit-card" class="w-5 h-5"></i> Proses Pembayaran
+        </button>
+      </div>
+    </aside>
+  </main>
+
+  <main id="historyView" class="hidden h-[calc(100vh-72px)] overflow-y-auto p-4 md:p-6">
+    <div class="max-w-5xl mx-auto">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-xl font-extrabold">Riwayat Transaksi</h2>
+          <p class="text-xs text-slate-500">Transaksi tersimpan di perangkat ini</p>
+        </div>
+        <button onclick="renderHistory()" class="px-3 py-2 rounded-lg bg-white border border-slate-200 text-xs font-bold flex items-center gap-2">
+          <i data-lucide="refresh-cw" class="w-4 h-4"></i> Muat Ulang
+        </button>
+      </div>
+      <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full text-sm">
+            <thead class="bg-slate-50 text-xs uppercase text-slate-500">
+              <tr><th class="text-left p-4">ID & Tanggal</th><th class="text-left p-4">Pelanggan</th><th class="text-left p-4">Item</th><th class="text-left p-4">Metode</th><th class="text-right p-4">Total</th></tr>
+            </thead>
+            <tbody id="historyBody" class="divide-y divide-slate-100"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <div id="variantModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+      <div class="flex items-start justify-between">
+        <div><h3 id="variantProductName" class="font-extrabold"></h3><p id="variantProductPrice" class="text-sm font-bold text-red-600 mt-1"></p></div>
+        <button onclick="closeVariant()" class="p-1 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <p class="mt-5 mb-2 text-xs font-bold uppercase text-slate-500">Pilih Level Pedas</p>
+      <div class="space-y-2">
+        <button onclick="addToCart('Original')" class="variant-option">Original <span class="badge bg-emerald-100 text-emerald-700">Gurih Daun Jeruk</span></button>
+        <button onclick="addToCart('Pedas Kalem')" class="variant-option">Pedas Kalem <span class="badge bg-amber-100 text-amber-700">Santai</span></button>
+        <button onclick="addToCart('Pedas Nagih')" class="variant-option">Pedas Nagih <span class="badge bg-orange-100 text-orange-700">Best Seller</span></button>
+        <button onclick="addToCart('Pedas Ga Ngotak')" class="variant-option">Pedas Ga Ngotak <span class="badge bg-red-100 text-red-700">Ekstra Hot</span></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="checkoutModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/50 p-4">
+    <div class="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-100">
+        <h3 class="font-extrabold text-lg">Pembayaran</h3>
+        <button onclick="closeCheckout()" class="p-1 text-slate-400"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+      <div class="mt-4 rounded-xl bg-red-50 border border-red-100 p-4 text-center">
+        <p class="text-xs font-bold uppercase text-red-600">Total Tagihan</p>
+        <p id="checkoutTotal" class="mt-1 text-3xl font-extrabold text-red-700">Rp 0</p>
+      </div>
+      <div class="mt-4 space-y-3">
+        <label class="block text-xs font-bold text-slate-600">Nama Pelanggan
+          <input id="customerName" type="text" placeholder="Umum" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Metode Pembayaran
+          <select id="paymentMethod" onchange="exactPayment()" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+            <option>Tunai</option><option>QRIS</option><option>Transfer Bank</option><option>COD</option>
+          </select>
+        </label>
+        <label class="block text-xs font-bold text-slate-600">Jumlah Bayar
+          <input id="paidAmount" type="number" min="0" oninput="calculateChange()" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm font-bold outline-none focus:ring-2 focus:ring-red-500">
+        </label>
+        <div class="flex gap-2">
+          <button onclick="exactPayment()" class="quick-btn">Uang Pas</button>
+          <button onclick="setPayment(50000)" class="quick-btn">50.000</button>
+          <button onclick="setPayment(100000)" class="quick-btn">100.000</button>
+        </div>
+        <div class="flex justify-between rounded-lg border border-slate-200 bg-slate-50 p-3">
+          <span class="text-xs font-bold text-slate-600">Kembalian</span><strong id="changeAmount" class="text-emerald-600">Rp 0</strong>
+        </div>
+        <label class="block text-xs font-bold text-slate-600">Catatan
+          <input id="orderNote" type="text" placeholder="Opsional" class="mt-1 w-full px-3 py-2 border border-slate-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-red-500">
+        </label>
+      </div>
+      <button id="saveButton" onclick="saveTransaction()" class="mt-5 w-full py-3 rounded-xl bg-red-600 text-white font-bold flex items-center justify-center gap-2">
+        <i data-lucide="check-circle" class="w-5 h-5"></i> Simpan & Cetak Struk
+      </button>
+    </div>
+  </div>
+
+  <div id="receiptModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4">
+    <div class="w-full max-w-sm rounded-2xl bg-white p-5 shadow-2xl">
+      <div id="receipt" class="font-mono text-xs leading-relaxed">
+        <div class="text-center border-b border-dashed border-slate-400 pb-3 mb-3">
+          <h2 class="font-bold text-base">CAMILAN MAIL</h2><p>Basreng Daun Jeruk</p><p>WA: 085790294378</p><p>IG/TikTok: @camilan_mail</p>
+        </div>
+        <div class="space-y-0.5 border-b border-dashed border-slate-400 pb-2 mb-3">
+          <p>No: <span id="receiptId"></span></p><p>Tgl: <span id="receiptDate"></span></p><p>Plg: <span id="receiptCustomer"></span></p><p>Byr: <span id="receiptMethod"></span></p>
+        </div>
+        <div id="receiptItems" class="space-y-2 border-b border-dashed border-slate-400 pb-3 mb-3"></div>
+        <div class="text-right space-y-1"><p class="font-bold text-sm">TOTAL: <span id="receiptTotal"></span></p><p>Bayar: <span id="receiptPaid"></span></p><p>Kembali: <span id="receiptChange"></span></p></div>
+        <div class="mt-3 border-t border-dashed border-slate-400 pt-2 text-center text-[10px]"><p>Terima kasih sudah jajan di Camilan Mail!</p><p>Medok bumbunya, gak pelit daun jeruknya!</p></div>
+      </div>
+      <div id="receiptActions" class="mt-4 flex gap-2">
+        <button onclick="window.print()" class="flex-1 py-2.5 rounded-xl bg-slate-800 text-white text-xs font-bold flex items-center justify-center gap-1.5"><i data-lucide="printer" class="w-4 h-4"></i> Cetak</button>
+        <button onclick="closeReceipt()" class="flex-1 py-2.5 rounded-xl bg-red-600 text-white text-xs font-bold">Selesai</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-bold text-white opacity-0 pointer-events-none transition">Pesan</div>
+
+  <style>
+    .variant-option { width: 100%; display:flex; align-items:center; justify-content:space-between; border:1px solid #e2e8f0; border-radius:12px; padding:12px; text-align:left; font-size:14px; font-weight:700; }
+    .variant-option:hover { border-color:#ef4444; background:#fff1f2; }
+    .badge { font-size:10px; border-radius:999px; padding:3px 8px; }
+    .quick-btn { font-size:11px; padding:5px 10px; border-radius:7px; background:#f1f5f9; font-weight:700; }
+  </style>
+
+  <script>
+    const STORAGE_HISTORY = 'camilan_mail_history';
+    let products = [
+      {id:'CM-500',name:'Basreng Daun Jeruk (Toples 500ml)',category:'Toples',size:'500 ml',price:18000,stock:50,image:'./placeholder.svg',description:'Bumbu gurih, kriuk, dan daun jeruk melimpah.'},
+      {id:'CM-1000',name:'Basreng Daun Jeruk (Toples 1.000ml)',category:'Toples',size:'1.000 ml',price:35000,stock:40,image:'./placeholder.svg',description:'Ukuran besar, cocok untuk keluarga dan ngumpul.'},
+      {id:'CM-250',name:'Basreng Daun Jeruk (Pouch 250g)',category:'Pouch',size:'250 gr',price:22000,stock:60,image:'./placeholder.svg',description:'Kemasan praktis, mudah dibawa dan disimpan.'},
+      {id:'CM-BAL1',name:'Basreng Daun Jeruk (Bal 1 Kg)',category:'Reseller / Bal',size:'1 kg',price:75000,stock:25,image:'./placeholder.svg',description:'Cocok untuk stok atau usaha reseller.'},
+      {id:'CM-BAL2',name:'Paket Reseller Basreng Mail (2 Kg)',category:'Reseller / Bal',size:'2 kg',price:140000,stock:15,image:'./placeholder.svg',description:'Paket hemat untuk reseller pemula.'}
+    ];
+    let cart = [];
+    let activeCategory = 'Semua';
+    let selectedProduct = null;
+
+    document.addEventListener('DOMContentLoaded', () => {
+      refreshIcons();
+      loadProducts();
+      renderCart();
+    });
+
+    function refreshIcons() {
+      if (window.lucide && typeof lucide.createIcons === 'function') lucide.createIcons();
+    }
+
+    function rupiah(value) { return 'Rp ' + Number(value || 0).toLocaleString('id-ID'); }
+
+    function toast(message, error=false) {
+      const el = document.getElementById('toast');
+      el.textContent = message;
+      el.className = `fixed bottom-5 left-1/2 -translate-x-1/2 z-[60] rounded-xl px-4 py-2.5 text-xs font-bold text-white transition ${error ? 'bg-red-600' : 'bg-slate-800'} opacity-100`;
+      setTimeout(() => { el.classList.remove('opacity-100'); el.classList.add('opacity-0','pointer-events-none'); }, 2600);
+    }
+
+    function loadProducts() {
+      if (typeof google !== 'undefined' && google.script) {
+        google.script.run.withSuccessHandler(result => {
+          if (result && result.success && result.data && result.data.length) {
+            products = result.data.map(p => ({
+              id:p.id,
+              name:p.nama || p.name,
+              category:p.kategori || p.category,
+              size:p.ukuran || p.size,
+              price:Number(p.harga || p.price),
+              stock:Number(p.stok || p.stock || 0),
+              image:p.foto || p.image,
+              description:p.deskripsi || p.description || ''
+            }));
+          }
+          renderProducts();
+        }).withFailureHandler(() => renderProducts()).getProduk();
+      } else {
+        renderProducts();
+      }
+    }
+
+    function setCategory(category) {
+      activeCategory = category;
+      document.querySelectorAll('.category-btn').forEach(btn => {
+        const active = btn.textContent.trim() === category;
+        btn.className = `category-btn whitespace-nowrap px-4 py-2 rounded-xl text-xs font-bold ${active ? 'bg-red-600 text-white' : 'bg-white border border-slate-200'}`;
+      });
+      renderProducts();
+    }
+
+    function renderProducts() {
+      const grid = document.getElementById('productGrid');
+      const keyword = document.getElementById('searchInput').value.toLowerCase().trim();
+      const filtered = products.filter(p =>
+        (activeCategory === 'Semua' || p.category === activeCategory) &&
+        (`${p.name} ${p.size}`.toLowerCase().includes(keyword))
+      );
+      if (!filtered.length) {
+        grid.innerHTML = '<div class="col-span-full py-16 text-center text-slate-400 text-sm">Produk tidak ditemukan.</div>';
+        return;
+      }
+      grid.innerHTML = filtered.map(p => `
+        <article onclick="openVariant('${p.id}')" class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-sm hover:shadow-md hover:border-red-300 transition cursor-pointer flex flex-col">
+          <div class="relative h-40 bg-slate-100">
+            <img src="${p.image || './placeholder.svg'}" alt="${p.name}" onerror="this.src='./placeholder.svg'" class="w-full h-full object-cover">
+            <span class="absolute left-2.5 top-2.5 rounded-lg bg-white/90 px-2 py-1 text-[10px] font-bold">${p.size}</span>
+            <span class="absolute right-2.5 bottom-2.5 rounded-lg px-2 py-1 text-[10px] font-bold text-white ${p.stock > 5 ? 'bg-emerald-500' : 'bg-red-500'}">Stok: ${p.stock}</span>
+          </div>
+          <div class="p-3.5 flex-1 flex flex-col justify-between">
+            <div><h3 class="font-extrabold text-sm leading-snug">${p.name}</h3><p class="mt-1 mb-3 text-[11px] text-slate-500">${p.description}</p></div>
+            <div class="flex items-center justify-between border-t border-slate-100 pt-2">
+              <strong class="text-red-600">${rupiah(p.price)}</strong>
+              <span class="rounded-lg bg-red-50 p-1.5 text-red-600"><i data-lucide="plus" class="w-4 h-4"></i></span>
+            </div>
+          </div>
+        </article>`).join('');
+      refreshIcons();
+    }
+
+    function openVariant(id) {
+      selectedProduct = products.find(p => p.id === id);
+      if (!selectedProduct) return;
+      if (selectedProduct.stock <= 0) return toast('Stok produk habis!', true);
+      document.getElementById('variantProductName').textContent = selectedProduct.name;
+      document.getElementById('variantProductPrice').textContent = rupiah(selectedProduct.price);
+      showModal('variantModal');
+    }
+
+    function closeVariant() { hideModal('variantModal'); selectedProduct = null; }
+
+    function addToCart(spice) {
+      const key = `${selectedProduct.id}-${spice}`;
+      const existing = cart.find(item => item.key === key);
+      if (existing) existing.qty++;
+      else cart.push({key,id:selectedProduct.id,name:selectedProduct.name,price:selectedProduct.price,spice,qty:1});
+      closeVariant();
+      renderCart();
+      toast('Produk ditambahkan ke keranjang');
+    }
+
+    function changeQty(key, delta) {
+      const item = cart.find(i => i.key === key);
+      if (!item) return;
+      item.qty += delta;
+      cart = cart.filter(i => i.qty > 0);
+      renderCart();
+    }
+
+    function clearCart() { cart = []; renderCart(); }
+
+    function cartTotal() { return cart.reduce((sum, item) => sum + item.price * item.qty, 0); }
+
+    function renderCart() {
+      const count = cart.reduce((sum, item) => sum + item.qty, 0);
+      document.getElementById('cartCount').textContent = count;
+      document.getElementById('cartTotal').textContent = rupiah(cartTotal());
+      document.getElementById('checkoutButton').disabled = cart.length === 0;
+      const list = document.getElementById('cartList');
+      if (!cart.length) {
+        list.innerHTML = '<div class="h-full flex flex-col items-center justify-center text-slate-400"><i data-lucide="package-open" class="w-10 h-10 mb-2 opacity-40"></i><p class="text-sm font-bold">Keranjang kosong</p></div>';
+      } else {
+        list.innerHTML = cart.map(item => `
+          <div class="rounded-xl border border-slate-200 p-3 flex items-center justify-between gap-2">
+            <div class="min-w-0"><h4 class="truncate text-xs font-bold">${item.name}</h4><p class="text-[11px] font-bold text-orange-600">${item.spice}</p><p class="mt-1 text-xs font-extrabold text-red-600">${rupiah(item.price * item.qty)}</p></div>
+            <div class="flex items-center gap-1 rounded-lg bg-slate-100 p-1">
+              <button onclick="changeQty('${item.key}',-1)" class="w-7 h-7 rounded bg-white shadow flex items-center justify-center"><i data-lucide="minus" class="w-3 h-3"></i></button>
+              <span class="w-5 text-center text-xs font-bold">${item.qty}</span>
+              <button onclick="changeQty('${item.key}',1)" class="w-7 h-7 rounded bg-white shadow flex items-center justify-center"><i data-lucide="plus" class="w-3 h-3"></i></button>
+            </div>
+          </div>`).join('');
+      }
+      refreshIcons();
+    }
+
+    function openCheckout() {
+      document.getElementById('checkoutTotal').textContent = rupiah(cartTotal());
+      document.getElementById('paidAmount').value = cartTotal();
+      calculateChange();
+      showModal('checkoutModal');
+    }
+    function closeCheckout() { hideModal('checkoutModal'); }
+    function exactPayment() { document.getElementById('paidAmount').value = cartTotal(); calculateChange(); }
+    function setPayment(amount) { document.getElementById('paidAmount').value = amount; calculateChange(); }
+    function calculateChange() {
+      const change = (Number(document.getElementById('paidAmount').value) || 0) - cartTotal();
+      const el = document.getElementById('changeAmount');
+      el.textContent = rupiah(Math.max(change, 0));
+      el.className = change >= 0 ? 'text-emerald-600' : 'text-red-600';
+    }
+
+    function saveTransaction() {
+      const total = cartTotal();
+      const paid = Number(document.getElementById('paidAmount').value) || 0;
+      if (paid < total) return toast('Jumlah bayar kurang dari total!', true);
+      const payload = {
+        id:'CM-' + Date.now().toString().slice(-8),
+        date:new Date().toLocaleString('id-ID'),
+        customer:document.getElementById('customerName').value.trim() || 'Umum',
+        method:document.getElementById('paymentMethod').value,
+        note:document.getElementById('orderNote').value.trim(),
+        items:JSON.parse(JSON.stringify(cart)),
+        total, paid, change:paid-total
+      };
+
+      if (typeof google !== 'undefined' && google.script) {
+        const button = document.getElementById('saveButton');
+        button.disabled = true;
+        google.script.run
+          .withSuccessHandler(result => {
+            button.disabled = false;
+            if (result && result.success) {
+              payload.id = result.idTransaksi || payload.id;
+              payload.date = result.tanggal || payload.date;
+              finishTransaction(payload);
+            } else toast('Gagal menyimpan: ' + (result.message || 'Server error'), true);
+          })
+          .withFailureHandler(error => { button.disabled=false; toast('Gagal menyimpan: ' + error.message, true); })
+          .simpanTransaksi(payload);
+      } else {
+        finishTransaction(payload);
+      }
+    }
+
+    function finishTransaction(payload) {
+      const history = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+      history.unshift(payload);
+      localStorage.setItem(STORAGE_HISTORY, JSON.stringify(history.slice(0,100)));
+      closeCheckout();
+      showReceipt(payload);
+      cart = [];
+      renderCart();
+      document.getElementById('customerName').value = '';
+      document.getElementById('orderNote').value = '';
+      document.getElementById('paymentMethod').value = 'Tunai';
+    }
+
+    function showReceipt(payload) {
+      document.getElementById('receiptId').textContent = payload.id;
+      document.getElementById('receiptDate').textContent = payload.date;
+      document.getElementById('receiptCustomer').textContent = payload.customer;
+      document.getElementById('receiptMethod').textContent = payload.method;
+      document.getElementById('receiptTotal').textContent = rupiah(payload.total);
+      document.getElementById('receiptPaid').textContent = rupiah(payload.paid);
+      document.getElementById('receiptChange').textContent = rupiah(payload.change);
+      document.getElementById('receiptItems').innerHTML = payload.items.map(item => `
+        <div><p class="font-bold">${item.name} (${item.spice})</p><div class="flex justify-between"><span>${item.qty} x ${rupiah(item.price)}</span><span>${rupiah(item.qty*item.price)}</span></div></div>`).join('');
+      showModal('receiptModal');
+    }
+    function closeReceipt() { hideModal('receiptModal'); }
+
+    function showView(view) {
+      const cashier = view === 'cashier';
+      document.getElementById('cashierView').classList.toggle('hidden', !cashier);
+      document.getElementById('historyView').classList.toggle('hidden', cashier);
+      document.getElementById('cashierTab').className = `tab-btn px-3 md:px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 ${cashier?'bg-white text-red-600':'text-red-100 hover:bg-red-700'}`;
+      document.getElementById('historyTab').className = `tab-btn px-3 md:px-4 py-2 rounded-lg text-sm font-bold flex items-center gap-2 ${!cashier?'bg-white text-red-600':'text-red-100 hover:bg-red-700'}`;
+      if (!cashier) renderHistory();
+    }
+
+    function renderHistory() {
+      const history = JSON.parse(localStorage.getItem(STORAGE_HISTORY) || '[]');
+      const body = document.getElementById('historyBody');
+      if (!history.length) {
+        body.innerHTML = '<tr><td colspan="5" class="p-8 text-center text-slate-400">Belum ada transaksi.</td></tr>';
+        return;
+      }
+      body.innerHTML = history.map(tx => `
+        <tr class="hover:bg-slate-50">
+          <td class="p-4"><strong>${tx.id}</strong><div class="text-xs text-slate-500">${tx.date}</div></td>
+          <td class="p-4 font-medium">${tx.customer}</td>
+          <td class="p-4 whitespace-pre-line text-xs text-slate-600">${tx.items.map(i => `${i.qty}x ${i.name} (${i.spice})`).join('\n')}</td>
+          <td class="p-4"><span class="rounded-full bg-slate-100 px-2 py-1 text-[11px] font-bold">${tx.method}</span></td>
+          <td class="p-4 text-right font-extrabold text-red-600">${rupiah(tx.total)}</td>
+        </tr>`).join('');
+    }
+
+    function showModal(id) { const el=document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); refreshIcons(); }
+    function hideModal(id) { const el=document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+  </script>
+</body>
+</html>
